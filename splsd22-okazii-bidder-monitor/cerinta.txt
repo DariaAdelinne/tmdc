@@ -1,0 +1,12 @@
+SPLSD-22
+--------
+Pornind de la aplicatia exemplu cu Okazii (simulat evident) din laboratorul 7, sa se modifice
+aceasta astfel incat sa se introduca un procesor de flux care sa monitorizeze toate operatiile
+efectuate de celelalte procesoare de flux si va selecta numai operatiile bidder-ilor care vor
+fi salvate intr-un fisier local.
+Daca se considera necesar se mai pot crea oricate servicii se doreste conform gandirii
+studentului. Se va utiliza orchestrarea si respectarea principiilor SOLID pentru microservicii.
+La prezentare se va arata diagrama de clase asociate implementarii fiecarui serviciu si se va
+explica aceasta impreuna cu gradul de respectare a principiilor Solid pentru microservicii dar
+si solid pentru clase in cazul in care implementarea unui serviciu este mai complicata.
+Apoi va urma discutia pe cod.

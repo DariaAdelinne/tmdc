@@ -1,0 +1,40 @@
+== CUM RULEZI — SPLSD-22 ==
+
+CERINTE:
+- Java 17
+- Maven
+
+PAS 1 — Compilare
+  chmod +x scripts/build.sh
+  ./scripts/build.sh
+
+PAS 2 — Rulare demo complet (5 bidderi, 15 secunde licitatie)
+  chmod +x scripts/run-demo.sh
+  ./scripts/run-demo.sh
+
+La final vei vedea in consola continutul fisierului:
+  data/bidder-operations.csv
+
+COLOANE CSV:
+  timestamp, source, detail
+  exemplu: 2026-06-20 08:30:01, bidder-Daria, Daria liciteaza 4500 RON
+
+PORTURI FOLOSITE:
+  1500 — Auctioneer (primeste oferte de la bidderi)
+  1501 — Auctioneer (primeste rezultatul de la BiddingProcessor)
+  1600 — MessageProcessor
+  1700 — BiddingProcessor
+  1800 — BidderMonitorProcessor (primeste evenimente de la TOTI)
+
+LOGICA PROCESORULUI DE MONITORIZARE:
+  - Primeste evenimente de la: Bidder, Auctioneer, MessageProcessor, BiddingProcessor
+  - Filtreaza: pastreaza NUMAI evenimentele de tip BID_SENT (operatii ale bidder-ilor)
+  - Salveaza in: data/bidder-operations.csv (append)
+
+RULARE MANUALA (6 terminale separate):
+  Terminal 1: java -jar dist/BidderMonitorProcessorMicroservice.jar
+  Terminal 2: java -jar dist/MessageProcessorMicroservice.jar
+  Terminal 3: java -jar dist/BiddingProcessorMicroservice.jar
+  Terminal 4: java -jar dist/AuctioneerMicroservice.jar
+  Terminal 5: java -jar dist/BidderMicroservice.jar --name Daria
+  Terminal 6: java -jar dist/BidderMicroservice.jar --name Mihai

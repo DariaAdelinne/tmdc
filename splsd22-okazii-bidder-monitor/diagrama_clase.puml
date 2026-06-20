@@ -1,0 +1,190 @@
+@startuml Subiect22_OkaziiStatistics
+
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam class {
+  BackgroundColor White
+  BorderColor #888
+  HeaderBackgroundColor #E9ECEF
+}
+skinparam interface {
+  BackgroundColor #E8F0FE
+  BorderColor #4A86E8
+}
+skinparam note {
+  BackgroundColor #D4EDDA
+  BorderColor #28A745
+}
+
+' ══ ENUM ══
+enum StatisticsEventType {
+  AUCTION_STARTED
+  BID_SENT
+  BID_TO_MESSAGE_PROCESSOR
+  BIDS_END_SENT
+  ACK_TO_AUCTIONEER
+  PROCESSED_BID_TO_BIDDING
+  PROCESSED_END_SENT
+  RESULT_TO_AUCTIONEER
+  RESULT_TO_BIDDER
+  AUCTION_ADJUDICATED
+  --
+  + countedMessage : Boolean
+}
+
+' ══ POJOs ══
+class Message {
+  + sender : String
+  + body : String
+  + timestampEpochMillis : Long
+  --
+  + serialize() : ByteArray
+  + {static} deserialize(line: String) : Message
+  + uniqueKey() : String
+}
+
+class StatisticsEvent {
+  + auctionId : String
+  + type : StatisticsEventType
+  + timestampEpochMillis : Long
+  --
+  + serialize() : ByteArray
+  + {static} deserialize(line: String) : StatisticsEvent
+}
+
+class AuctionStatisticsSummary {
+  + auctionId : String
+  + startedAt : Long
+  + adjudicatedAt : Long
+  + totalMessages : Int
+  + counts : Map<StatisticsEventType, Int>
+}
+
+' ══ CLIENT ══
+class StatisticsClient {
+  - host : String
+  - port : Int
+  - auctionId : String
+  --
+  + record(type: StatisticsEventType)
+}
+
+note right of StatisticsClient
+  <b>D</b> — DIP
+  injectat in constructori,
+  nu creat intern
+end note
+
+' ══ INTERFACE ══
+interface AuctionStatisticsRepository {
+  + save(summary: AuctionStatisticsSummary)
+}
+
+note top of AuctionStatisticsRepository
+  <b>I</b> — ISP : interfata minima
+  <b>O</b> — OCP : extensibila fara modificari
+end note
+
+' ══ REPO IMPLEMENTATION ══
+class CsvAuctionStatisticsRepository {
+  - path : Path
+  - lock : Any
+  --
+  + save(summary: AuctionStatisticsSummary)
+  - escape(v: String) : String
+}
+
+note left of CsvAuctionStatisticsRepository
+  <b>S</b> — SRP : doar stocare CSV
+  <b>L</b> — LSP : substituie complet interfata
+end note
+
+' ══ SERVICE ══
+class AuctionStatisticsService {
+  - repository : AuctionStatisticsRepository
+  - states : ConcurrentHashMap<String, State>
+  --
+  + accept(event: StatisticsEvent)
+  - finish(event: StatisticsEvent)
+}
+
+note left of AuctionStatisticsService
+  <b>S</b> — SRP : doar agregare statistici
+  <b>D</b> — DIP : depinde de interfata,
+  nu de CsvRepo
+end note
+
+class "State <<inner>>" as State {
+  - startedAt : Long
+  - counts : MutableMap<StatisticsEventType, Int>
+}
+
+' ══ MICROSERVICES ══
+class StatisticsStreamProcessorMicroservice {
+  - port : Int
+  - service : AuctionStatisticsService
+  --
+  + run()
+}
+
+note right of StatisticsStreamProcessorMicroservice
+  <b>S</b> — SRP : doar server TCP
+  port 1800
+end note
+
+class AuctioneerMicroservice {
+  - bidderPort : Int
+  - resultPort : Int
+  - messageProcessorPort : Int
+  - auctionDurationMs : Int
+  - statistics : StatisticsClient
+  --
+  + run()
+  - receiveBidsObservable() : Observable<Message>
+  - forwardBids()
+  - notifyBidders(result: Message)
+}
+
+class BidderMicroservice {
+  - username : String
+  - auctioneerPort : Int
+  - statistics : StatisticsClient
+  --
+  + run()
+}
+
+class MessageProcessorMicroservice {
+  - listenPort : Int
+  - biddingPort : Int
+  - statistics : StatisticsClient
+  --
+  + run()
+  - forward(messages: List<Message>)
+}
+
+class BiddingProcessorMicroservice {
+  - listenPort : Int
+  - auctioneerResultPort : Int
+  - statistics : StatisticsClient
+  --
+  + run()
+  - parseBid(body: String) : Int
+  - sendWinner(winner: Message?)
+}
+
+' ══ RELATII ══
+CsvAuctionStatisticsRepository ..|> AuctionStatisticsRepository : implements
+AuctionStatisticsService --> AuctionStatisticsRepository : uses (D)
+AuctionStatisticsService ..> AuctionStatisticsSummary : creates
+AuctionStatisticsService *-- State : inner class
+StatisticsStreamProcessorMicroservice --> AuctionStatisticsService : uses
+StatisticsEvent --> StatisticsEventType : uses
+StatisticsClient ..> StatisticsEvent : creates
+CsvAuctionStatisticsRepository ..> AuctionStatisticsSummary : reads
+
+AuctioneerMicroservice --> StatisticsClient : uses
+BidderMicroservice --> StatisticsClient : uses
+MessageProcessorMicroservice --> StatisticsClient : uses
+BiddingProcessorMicroservice --> StatisticsClient : uses
+
+@enduml
